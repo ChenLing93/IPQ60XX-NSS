@@ -1,0 +1,30 @@
+#!/bin/sh
+# 保留数据升级后，/etc/rc.d 里的自启符号链接会丢（它不在 sysupgrade 的保留列表里），
+# 结果是 coremark 定时跑分、定时重启、conntrack 这些服务都不再开机启动；
+# 同时 /etc/crontabs/root 会被新镜像里的默认文件覆盖，定时行也没了。
+#
+# 这个脚本每次启动（uci-defaults 在升级后会重新执行）把这些服务重新挂回 rc.d，
+# 并让它们自己把 crontab 定时块写回去。幂等，重复执行没有副作用。
+
+log() { echo "reenable-services: $*"; }
+
+# 这些是我们自己带的 / 依赖的常驻服务
+for s in conntrack-tune conntrack-quic coremark-bench autoreboot netspeedtest; do
+	[ -x "/etc/init.d/$s" ] || continue
+	/etc/init.d/"$s" enable 2>/dev/null && log "enabled $s"
+done
+
+# 立即把 crontab 定时块补回来（coremark 的 apply 会重写自己的标记段）
+if [ -x /etc/init.d/coremark-bench ]; then
+	/etc/init.d/coremark-bench start 2>/dev/null
+fi
+
+# autoreboot 只有在它自己的 uci 配置存在时才重启，避免无配置时报错刷日志
+if [ -x /etc/init.d/autoreboot ] && [ -f /etc/config/autoreboot ]; then
+	/etc/init.d/autoreboot restart 2>/dev/null
+fi
+
+# cron 一定要在最后重启一次，确保上面写进去的行被读到
+/etc/init.d/cron restart 2>/dev/null
+
+exit 0
