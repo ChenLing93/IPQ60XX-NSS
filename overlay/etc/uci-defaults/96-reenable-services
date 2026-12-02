@@ -19,6 +19,24 @@ if [ -x /etc/init.d/coremark-bench ]; then
 	/etc/init.d/coremark-bench start 2>/dev/null
 fi
 
+# 兜底：不管上面 init 有没有写成，按标记直接补一段（幂等，不会重复）
+CRON=/etc/crontabs/root
+MARK_BEGIN='# >>> coremark-bench'
+MARK_END='# <<< coremark-bench'
+if [ -x /usr/bin/coremark-bench ]; then
+	mkdir -p /etc/crontabs
+	[ -f "$CRON" ] || : > "$CRON"
+	if ! grep -q "^$MARK_BEGIN" "$CRON" 2>/dev/null; then
+		{
+			echo "$MARK_BEGIN（本段由 /etc/uci-defaults/96-reenable-services 兜底写入）"
+			echo "0 4 * * * /usr/bin/coremark-bench --quiet"
+			echo "$MARK_END"
+		} >> "$CRON"
+		chmod 600 "$CRON" 2>/dev/null || true
+		log "coremark 定时块已补写"
+	fi
+fi
+
 # autoreboot 只有在它自己的 uci 配置存在时才重启，避免无配置时报错刷日志
 if [ -x /etc/init.d/autoreboot ] && [ -f /etc/config/autoreboot ]; then
 	/etc/init.d/autoreboot restart 2>/dev/null
