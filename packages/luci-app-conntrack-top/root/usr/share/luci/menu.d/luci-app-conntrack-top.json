@@ -1,0 +1,13 @@
+{
+	"admin/status/conntrack-top": {
+		"title": "连接明细",
+		"order": 96,
+		"action": {
+			"type": "view",
+			"path": "conntrack-top"
+		},
+		"depends": {
+			"acl": [ "luci-app-conntrack-top" ]
+		}
+	}
+}

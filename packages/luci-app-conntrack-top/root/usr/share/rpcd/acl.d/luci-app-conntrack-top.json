@@ -1,0 +1,12 @@
+{
+	"luci-app-conntrack-top": {
+		"description": "读取连接跟踪表（TCP/UDP 明细）",
+		"read": {
+			"file": {
+				"/usr/bin/conntrack-top": [ "exec" ],
+				"/proc/net/nf_conntrack": [ "read" ]
+			}
+		},
+		"write": {}
+	}
+}

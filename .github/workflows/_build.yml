@@ -234,13 +234,17 @@ jobs:
       - name: 放入自建 eMMC 健康页面包（与 6.18 线同步）
         run: |
           set -euo pipefail
-          if [ -d packages/luci-app-emmc-health ]; then
-            rm -rf "$SOURCE_DIR/package/luci-app-emmc-health"
-            cp -a packages/luci-app-emmc-health "$SOURCE_DIR/package/"
-            echo "  [ok] package/luci-app-emmc-health"
-          else
-            echo "::warning::仓库里没有 packages/luci-app-emmc-health，本次不含该页面"
-          fi
+          # 仓库 packages/ 下所有自建包
+          found=0
+          for d in packages/*/; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            rm -rf "$SOURCE_DIR/package/$name"
+            cp -a "$d" "$SOURCE_DIR/package/$name"
+            echo "  [pkg] $name"
+            found=1
+          done
+          [ "$found" = "1" ] || echo "::warning::仓库里没有 packages/ 自建包"
 
       - name: 补 CPU 高档 OPP（1320/1440/1512MHz）
         if: ${{ inputs.cpu_boost != 'no' }}

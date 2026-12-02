@@ -93,9 +93,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p openwrt/package
-          cp -a packages/luci-app-emmc-health openwrt/package/
-          echo "已放入："
-          find openwrt/package/luci-app-emmc-health -type f | sed 's#openwrt/package/##'
+          # 仓库 packages/ 下的所有自建包都放进去（eMMC 健康、连接明细 …）
+          for d in packages/*/; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            rm -rf "openwrt/package/$name"
+            cp -a "$d" "openwrt/package/$name"
+            echo "  [pkg] $name"
+          done
+          find openwrt/package -maxdepth 2 -name Makefile | sed 's#openwrt/package/##'
 
       - name: 更新 feeds
         working-directory: openwrt
