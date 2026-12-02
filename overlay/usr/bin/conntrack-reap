@@ -44,7 +44,19 @@ port=$(uci_get reap.port); is_num "$port" || port=443
 do_log=$(uci_get reap.log)
 [ "$age" -lt 5 ] && age=5
 
-command -v conntrack >/dev/null 2>&1 || exit 0
+# 没有 conntrack 命令（这棵树的 feed 里没有 conntrack-tools）时，
+# 退化成「把内核 UDP 超时再压一档」——内核自己按时间回收，同样能压住表。
+if ! command -v conntrack >/dev/null 2>&1; then
+	cur_to=$(cat /proc/sys/net/netfilter/nf_conntrack_udp_timeout 2>/dev/null)
+	cur_st=$(cat /proc/sys/net/netfilter/nf_conntrack_udp_timeout_stream 2>/dev/null)
+	# 只有当前值比目标大才动，避免把用户手动调的值改回去
+	if is_num "$cur_st" && [ "$cur_st" -gt 40 ]; then
+		sysctl -w net.netfilter.nf_conntrack_udp_timeout=15 		         net.netfilter.nf_conntrack_udp_timeout_stream=40 >/dev/null 2>&1
+		[ "$do_log" = "1" ] && logger -t conntrack-reap \
+			"没有 conntrack 命令，改走内核超时：udp=15 udp_stream=40（原 $cur_to/$cur_st）"
+	fi
+	exit 0
+fi
 
 to=$(cat /proc/sys/net/netfilter/nf_conntrack_udp_timeout 2>/dev/null)
 stream=$(cat /proc/sys/net/netfilter/nf_conntrack_udp_timeout_stream 2>/dev/null)

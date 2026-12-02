@@ -17,7 +17,8 @@ PKG_LICENSE:=GPL-2.0
 
 LUCI_TITLE:=LuCI connections detail (TCP/UDP)
 LUCI_DESCRIPTION:=Show conntrack entries with per-protocol counts, top talkers and per-flow detail
-LUCI_DEPENDS:=+conntrack-tools
+# 不依赖 conntrack-tools：脚本直接读 /proc/net/nf_conntrack。
+# 这棵树的 feed 里没有 conntrack-tools，声明依赖会让 package/install 直接失败。
 LUCI_PKGARCH:=all
 
 include $(TOPDIR)/feeds/luci/luci.mk
