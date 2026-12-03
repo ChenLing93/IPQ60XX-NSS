@@ -245,6 +245,10 @@ jobs:
             found=1
           done
           [ "$found" = "1" ] || echo "::warning::仓库里没有 packages/ 自建包"
+          for d in "$SOURCE_DIR"/package/*/root/usr/bin "$SOURCE_DIR"/package/*/root/etc/init.d "$SOURCE_DIR"/package/*/root/etc/uci-defaults; do
+            [ -d "$d" ] || continue
+            chmod 0755 "$d"/* 2>/dev/null || true
+          done
 
       - name: 补 CPU 高档 OPP（1320/1440/1512MHz）
         if: ${{ inputs.cpu_boost != 'no' }}

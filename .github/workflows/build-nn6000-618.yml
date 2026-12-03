@@ -92,6 +92,11 @@ jobs:
             echo "  [pkg] $name"
           done
           find openwrt/package -maxdepth 2 -name Makefile | sed 's#openwrt/package/##'
+          # 自建包里的脚本必须有执行位（git 里可能是 644）
+          for d in "$PWD"/openwrt/package/*/root/usr/bin "$PWD"/openwrt/package/*/root/etc/init.d "$PWD"/openwrt/package/*/root/etc/uci-defaults; do
+            [ -d "$d" ] || continue
+            chmod 0755 "$d"/* 2>/dev/null || true
+          done
 
       - name: 更新 feeds
         working-directory: openwrt

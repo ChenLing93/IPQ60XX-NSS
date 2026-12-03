@@ -1,14 +1,11 @@
-#!/bin/sh
-# conntrack-top —— 输出当前连接表的 JSON 摘要，给 LuCI 的「连接明细」页面用。
-#
-# 用法：conntrack-top [行数上限]        默认 400 行
-# 数据源：/proc/net/nf_conntrack（不需要 conntrack 命令，读文件即可）
-#
-# 输出字段：
-#   total / tcp / udp / udp443 / tcp443   计数
-#   top_src[]   占用最多的来源 IP（含各协议计数）
-#   top_dport[] 命中最多的目标端口
-#   rows[]      明细（p 协议, s 源IP, sp 源端口, d 目标IP, dp 目标端口, st 状态, t 剩余秒）
+﻿#!/bin/sh
+# v1.0.1 —— 2026-12-03：确保 755（之前 644 导致页面调用失败）
+# conntrack-top 鈥斺€?杈撳嚭褰撳墠杩炴帴琛ㄧ殑 JSON 鎽樿锛岀粰 LuCI 鐨勩€岃繛鎺ユ槑缁嗐€嶉〉闈㈢敤銆?#
+# 鐢ㄦ硶锛歝onntrack-top [琛屾暟涓婇檺]        榛樿 400 琛?# 鏁版嵁婧愶細/proc/net/nf_conntrack锛堜笉闇€瑕?conntrack 鍛戒护锛岃鏂囦欢鍗冲彲锛?#
+# 杈撳嚭瀛楁锛?#   total / tcp / udp / udp443 / tcp443   璁℃暟
+#   top_src[]   鍗犵敤鏈€澶氱殑鏉ユ簮 IP锛堝惈鍚勫崗璁鏁帮級
+#   top_dport[] 鍛戒腑鏈€澶氱殑鐩爣绔彛
+#   rows[]      鏄庣粏锛坧 鍗忚, s 婧怚P, sp 婧愮鍙? d 鐩爣IP, dp 鐩爣绔彛, st 鐘舵€? t 鍓╀綑绉掞級
 
 LIMIT="${1:-400}"
 case "$LIMIT" in ''|*[!0-9]*) LIMIT=400 ;; esac
@@ -27,8 +24,7 @@ function esc(s) { gsub(/"/, "\\\"", s); return s }
 	else if (proto == "udp") udp++
 	else next
 
-	# 取原始方向的五元组（第一个 src=/dst=/sport=/dport=）
-	s = d = sp = dp = stt = ""
+	# 鍙栧師濮嬫柟鍚戠殑浜斿厓缁勶紙绗竴涓?src=/dst=/sport=/dport=锛?	s = d = sp = dp = stt = ""
 	for (i = 1; i <= NF; i++) {
 		f = $i
 		if (f ~ /^src=/    && s  == "") s  = substr(f, 5)
@@ -37,7 +33,7 @@ function esc(s) { gsub(/"/, "\\\"", s); return s }
 		else if (f ~ /^dport=/  && dp == "") dp = substr(f, 7)
 	}
 
-	# 状态：在第一个 src= 之前那个全大写单词（ESTABLISHED / TIME_WAIT …）
+	# 鐘舵€侊細鍦ㄧ涓€涓?src= 涔嬪墠閭ｄ釜鍏ㄥぇ鍐欏崟璇嶏紙ESTABLISHED / TIME_WAIT 鈥︼級
 	for (i = 1; i <= NF; i++) {
 		if ($i ~ /^src=/) break
 		if ($i ~ /^[A-Z][A-Z_]+$/) stt = $i
@@ -60,7 +56,7 @@ function esc(s) { gsub(/"/, "\\\"", s); return s }
 }
 
 END {
-	# ---- 来源 IP 前 10 ----
+	# ---- 鏉ユ簮 IP 鍓?10 ----
 	nsrc = 0
 	for (k in srcn) {
 		nsrc++
