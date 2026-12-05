@@ -44,6 +44,20 @@ if [ -x /etc/init.d/autoreboot ] && [ -f /etc/config/autoreboot ]; then
 	/etc/init.d/autoreboot restart 2>/dev/null
 fi
 
+# UPnP：每次开机再确认一次「允许私网 WAN 建映射」。
+# 移动大内网 + 全锥形 CGNAT 的场景下，这一项是 P2P 能不能打通的关键：
+# 不开的话 miniupnpd 会拒绝所有请求（日志里的 IGNORED），P2P 只能等对端主动来连。
+if uci -q show upnpd >/dev/null 2>&1; then
+	if [ "$(uci -q get upnpd.config.ext_allow_private_ipv4)" != "1" ] \
+	   || [ "$(uci -q get upnpd.config.force_forwarding)" != "1" ]; then
+		uci -q set upnpd.config.force_forwarding='1'
+		uci -q set upnpd.config.ext_allow_private_ipv4='1'
+		uci -q commit upnpd
+		/etc/init.d/miniupnpd restart 2>/dev/null
+		log "UPnP 私网映射已重新打开"
+	fi
+fi
+
 # cron 一定要在最后重启一次，确保上面写进去的行被读到
 /etc/init.d/cron restart 2>/dev/null
 
