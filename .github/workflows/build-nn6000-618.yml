@@ -61,6 +61,11 @@ jobs:
           echo "源码提交 : $(git log -1 --format='%h %ad %s' --date=short)"
           echo "内核版本 : $(grep -m1 'KERNEL_PATCHVER' target/linux/qualcommax/Makefile | tr -d ' ' || echo '未找到')"
 
+      - name: 改默认 LAN IP 为 192.168.10.254（改 base-files 默认配置生成器）
+        run: |
+          set -euo pipefail
+          bash scripts/patch-default-lan-ip.sh openwrt
+
       - name: 修 dts 按键冲突（GPIO42 被 i2c 占用，删 wps 保 reset）
         run: |
           set -euo pipefail

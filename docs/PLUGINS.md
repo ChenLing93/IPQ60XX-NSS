@@ -4,7 +4,7 @@
 
 ## 开机默认地址：192.168.10.254
 
-镜像里带了一个 uci-defaults 脚本（仓库路径 `overlay/etc/uci-defaults/99-custom-lan-ip`，
+镜像在构建时直接改了 base-files 的默认配置生成器（`scripts/patch-default-lan-ip.sh`，
 编译时被复制进 base-files），**第一次启动**时把 LAN 改成：
 
 - 地址：`192.168.10.254/24`
@@ -12,7 +12,7 @@
 
 所以刷完直接访问 **`http://192.168.10.254`**，不是 192.168.1.1。这个脚本只跑一次，之后随便改。
 
-- 想换别的地址：改 `overlay/etc/uci-defaults/99-custom-lan-ip` 里的两个 `uci set`，重编；
+- 想换别的地址：改 `scripts/patch-default-lan-ip.sh` 里的默认值（或调用时传参），重编；
   已经刷过的机器也可以直接 `uci set network.lan.ipaddr=...` + `uci commit network` 后重启。
 - 当 AP / 旁路由用（上游已经有一台 DHCP）：进 LuCI → 网络 → 接口 → LAN，把「DHCP 服务器」关掉，
   否则会和上游 DHCP 打架、客户端随机拿到错误的网关。

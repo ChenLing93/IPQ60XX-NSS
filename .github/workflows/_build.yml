@@ -210,6 +210,11 @@ jobs:
           echo "提交     : $(git log -1 --format='%h %ad %s' --date=short)"
           echo "内核版本 : $(grep -m1 'KERNEL_PATCHVER' target/linux/qualcommax/Makefile | tr -d ' ' || echo '未找到')"
 
+      - name: 改默认 LAN IP 为 192.168.10.254
+        run: |
+          set -euo pipefail
+          bash ../scripts/patch-default-lan-ip.sh "$SOURCE_DIR"
+
       - name: 注入自定义 rootfs 文件（默认 IP / conntrack / 跑分）
         run: |
           set -euo pipefail
@@ -218,7 +223,6 @@ jobs:
           # 这个路径是 100% 会被打进 rootfs 的，不依赖 buildroot 对 files/ 的处理方式。
           mkdir -p "$SOURCE_DIR/package/base-files/files"
           cp -a overlay/. "$SOURCE_DIR/package/base-files/files/"
-          test -f "$SOURCE_DIR/package/base-files/files/etc/uci-defaults/99-custom-lan-ip"
           test -f "$SOURCE_DIR/package/base-files/files/etc/init.d/conntrack-tune"
           test -f "$SOURCE_DIR/package/base-files/files/usr/bin/coremark-bench"
           # overlay 里的脚本要可执行（git 里存的通常是 644）
@@ -399,12 +403,11 @@ jobs:
 
           bash scripts/collect-firmware.sh "$SOURCE_DIR/$BIN_DIR" "dist/$VARIANT" "$DEVICES"
 
-          # 默认 IP 靠 overlay 里的 uci-defaults，确认它真的进了 rootfs
-          if find "$SOURCE_DIR"/build_dir/target-*/root-*/etc/uci-defaults \
-                  -name '99-custom-lan-ip' 2>/dev/null | grep -q .; then
-            echo "  [OK] 默认 IP 脚本已进 rootfs（192.168.10.254）"
+          # 默认 IP 是构建时改 base-files 的 config_generate 得来的，确认它真的带进 rootfs
+          if grep -rq '192.168.10.254' "$SOURCE_DIR"/build_dir/target-*/root-*/bin/config_generate 2>/dev/null; then
+            echo "  [OK] 默认 LAN IP = 192.168.10.254（config_generate）"
           else
-            echo "::warning::rootfs 里没找到 99-custom-lan-ip，刷完可能还是 192.168.1.1"
+            echo "::warning::rootfs 的 config_generate 里没找到 192.168.10.254，刷完可能还是 192.168.1.1"
           fi
 
           # conntrack 调优 / CoreMark 定时跑分同样是 overlay 注入的，逐个确认
