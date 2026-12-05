@@ -115,27 +115,6 @@ jobs:
           set -euo pipefail
           bash scripts/patch-miniupnpd.sh "${{ github.workspace }}/openwrt"
 
-      - name: 拉 OAF（OpenAppFilter 应用过滤，失败不阻断）
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          # 仓库里有三个包：oaf（内核模块 kmod-oaf）、open-app-filter（appfilter 守护进程）、
-          # luci-app-oaf（LuCI 页面）。必须整组放进来，否则依赖不满足。
-          for d in oaf open-app-filter luci-app-oaf; do
-            dst="openwrt/package/$d"
-            if [ -d "$dst" ]; then echo "  已存在 $d"; continue; fi
-            tmp="$(mktemp -d)"
-            if git clone --depth 1 --filter=blob:none --sparse \
-                 https://github.com/destan19/OpenAppFilter.git "$tmp/repo" >/dev/null 2>&1 \
-               && git -C "$tmp/repo" sparse-checkout set "$d" >/dev/null 2>&1; then
-              cp -a "$tmp/repo/$d" "$dst"
-              echo "  [ok] $d"
-            else
-              echo "::warning::$d 拉取失败，本次没有 OAF"
-            fi
-            rm -rf "$tmp"
-          done
-
       - name: 拉第三方插件（iStore / DiskMan / 微信推送 等，失败不阻断）
         working-directory: openwrt
         continue-on-error: true
