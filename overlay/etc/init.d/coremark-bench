@@ -23,44 +23,17 @@ log() { echo "coremark-bench: $*"; }
 uci_get() { uci -q get "$CONF.$1" 2>/dev/null; }
 
 apply() {
-	local en sched
-
-	en=$(uci_get settings.enabled)
-	[ -z "$en" ] && en=1
+	local CRON_FILE=/etc/crontabs/root
 
 	mkdir -p /etc/crontabs
-	[ -f "$CRON" ] || : > "$CRON"
+	[ -f "$CRON_FILE" ] || : > "$CRON_FILE"
 
-	# 关键：sed -i 是「临时文件 + rename」，只动自己那段；
-	# 以前是「读整份 → 整份覆盖」，会把 autoreboot 同时写进去的行冲掉。
-	sed -i "/^$MARK_BEGIN/,/^$MARK_END/d" "$CRON" 2>/dev/null
-
-	if [ "$en" = "0" ]; then
-		chmod 600 "$CRON" 2>/dev/null || true
-		/etc/init.d/cron restart >/dev/null 2>&1 || true
-		log "已从 crontab 撤掉定时任务（enabled=0）"
-		return 0
-	fi
-
-	sched=$(uci_get settings.schedule)
-	[ -n "$sched" ] || sched='30 4 * * *'
-
-	# shellcheck disable=SC2086
-	set -- $sched
-	if [ "$#" -ne 5 ]; then
-		log "schedule 不是 5 段 cron（'$sched'），改用默认 30 4 * * *"
-		sched='30 4 * * *'
-	fi
-
-	{
-		echo "$MARK_BEGIN（本段由 /etc/init.d/coremark-bench 维护，别手改）"
-		echo "$sched /usr/bin/coremark-bench --quiet"
-		echo "$MARK_END"
-	} >> "$CRON"
-
-	chmod 600 "$CRON" 2>/dev/null || true
-	/etc/init.d/cron restart >/dev/null 2>&1 || log "cron 重启失败，下次开机会再试"
-	log "定时任务已写入：$sched"
+	# 定时执行已交给 /usr/bin/schedd（见 docs/PLUGINS.md 第 19 节）。
+	# 这里只负责把历史版本写在 crontab 里的旧块清掉，避免和 daemon 重复执行。
+	sed -i "/^$MARK_BEGIN/,/^$MARK_END/d" "$CRON_FILE" 2>/dev/null
+	chmod 600 "$CRON_FILE" 2>/dev/null || true
+	/etc/init.d/cron restart >/dev/null 2>&1 || true
+	log "定时由 schedd 负责，已清理 crontab 旧块"
 }
 
 start() { apply; }

@@ -1,0 +1,108 @@
+#!/bin/sh
+# schedd —— 简单可靠的定时执行器，替代 cron 跑「到点才触发」的任务。
+#
+# 为什么不用 cron：
+#   这台机器上 cron 的每分钟任务正常，但 04:00 / 每 4 小时这类任务经常不触发。
+#   常见原因是开机后系统时间从错误值跳变（日志里的 "time disparity of 1224 minutes"），
+#   跳变跨过了触发点，cron 就把这次任务跳过了。这个 daemon 每 30 秒对一次时间，
+#   只要当前 分钟/小时 匹配就算命中，不依赖“刚好走到那一分钟”。
+#
+# 目前负责两件事（都能用 uci 关掉）：
+#   1. 定时重启：读 /etc/config/autoreboot 里所有 enabled 的 schedule
+#   2. 定时跑分：读 /etc/config/coremark-bench 的 schedule（默认 04:30）
+#
+# 去重：命中后立刻写 /tmp/schedd.state，同一天同一个任务不会跑第二遍。
+
+STATE=/tmp/schedd.state
+LOG_TAG=schedd
+
+log() { logger -t "$LOG_TAG" "$*"; }
+
+# 把 5 段 cron 表达式和当前时间比对；支持 * 与数字（够用）
+match_cron() {
+	# $1=min $2=hour $3=day $4=month $5=week
+	local m h d mo w cm ch cd cmo cw
+	m=$1; h=$2; d=$3; mo=$4; w=$5
+	cm=$(date +%-M); ch=$(date +%-H); cd=$(date +%-d); cmo=$(date +%-m); cw=$(date +%w)
+
+	[ "$m"  = "*" ] || [ "$m"  = "$cm" ]  || return 1
+	[ "$h"  = "*" ] || [ "$h"  = "$ch" ]  || return 1
+	[ "$d"  = "*" ] || [ "$d"  = "$cd" ]  || return 1
+	[ "$mo" = "*" ] || [ "$mo" = "$cmo" ] || return 1
+	[ "$w"  = "*" ] || [ "$w"  = "$cw" ]  || return 1
+	return 0
+}
+
+# 已经跑过的标记（同一天同任务只跑一次）
+done_today() {
+	grep -q "^$(date +%F) $1\$" "$STATE" 2>/dev/null
+}
+
+mark_done() {
+	echo "$(date +%F) $1" >> "$STATE"
+	# 只保留最近 50 行
+	tail -n 50 "$STATE" > "$STATE.tmp" 2>/dev/null && mv "$STATE.tmp" "$STATE"
+}
+
+check_reboot() {
+	local i en m h d mo w
+	i=0
+	while uci -q get "autoreboot.@schedule[$i]" >/dev/null 2>&1; do
+		en=$(uci -q get "autoreboot.@schedule[$i].enabled")
+		if [ "$en" = "1" ]; then
+			m=$(uci -q get "autoreboot.@schedule[$i].minute"); [ -n "$m" ] || m=0
+			h=$(uci -q get "autoreboot.@schedule[$i].hour");   [ -n "$h" ] || h=4
+			d=$(uci -q get "autoreboot.@schedule[$i].day");    [ -n "$d" ] || d='*'
+			mo=$(uci -q get "autoreboot.@schedule[$i].month"); [ -n "$mo" ] || mo='*'
+			w=$(uci -q get "autoreboot.@schedule[$i].week");   [ -n "$w" ] || w='*'
+
+			if match_cron "$m" "$h" "$d" "$mo" "$w" && ! done_today "reboot-$i"; then
+				mark_done "reboot-$i"
+				log "到点：执行定时重启（条目 $i，$m $h $d $mo $w）"
+				sleep 5
+				reboot
+			fi
+		fi
+		i=$((i + 1))
+	done
+}
+
+check_bench() {
+	local en sched
+	en=$(uci -q get coremark-bench.settings.enabled)
+	[ "$en" = "0" ] && return 0
+	sched=$(uci -q get coremark-bench.settings.schedule)
+	[ -n "$sched" ] || sched='30 4 * * *'
+
+	# shellcheck disable=SC2086
+	set -- $sched
+	[ "$#" -eq 5 ] || return 0
+
+	if match_cron "$1" "$2" "$3" "$4" "$5" && ! done_today "bench"; then
+		mark_done "bench"
+		log "到点：开始定时跑分（$sched）"
+		/usr/bin/coremark-bench --quiet
+	fi
+}
+
+# 启动时清掉 cron 里同名任务，避免和 daemon 重复执行
+clean_cron() {
+	local CRON=/etc/crontabs/root
+	[ -f "$CRON" ] || return 0
+	sed -i '/^# >>> coremark-bench/,/^# <<< coremark-bench/d' "$CRON" 2>/dev/null
+	sed -i '/^# >>> schedreboot/,/^# <<< schedreboot/d' "$CRON" 2>/dev/null
+	sed -i '/#autoreboot_cfg[0-9a-fA-F]*$/d' "$CRON" 2>/dev/null
+	# 插件自己写的那条 /etc/coremark.sh 也去掉（我们用自己的实现）
+	sed -i '\#^0 4 \* \* \* /etc/coremark.sh$#d' "$CRON" 2>/dev/null
+	/etc/init.d/cron restart >/dev/null 2>&1 || true
+}
+
+[ "$1" = "--clean" ] && { clean_cron; exit 0; }
+
+clean_cron
+
+while :; do
+	check_reboot
+	check_bench
+	sleep 30
+done

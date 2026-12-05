@@ -9,7 +9,7 @@
 log() { echo "reenable-services: $*"; }
 
 # 这些是我们自己带的 / 依赖的常驻服务
-for s in conntrack-tune conntrack-quic coremark-bench autoreboot netspeedtest; do
+for s in conntrack-tune conntrack-quic coremark-bench autoreboot schedd netspeedtest; do
 	[ -x "/etc/init.d/$s" ] || continue
 	/etc/init.d/"$s" enable 2>/dev/null && log "enabled $s"
 done
@@ -25,36 +25,21 @@ if [ "$(uci -q get coremark-bench.settings.schedule_migrated)" != "1" ]; then
 	uci -q commit coremark-bench
 fi
 
-# 立即把 crontab 定时块补回来（coremark 的 apply 会重写自己的标记段）
-if [ -x /etc/init.d/coremark-bench ]; then
-	/etc/init.d/coremark-bench start 2>/dev/null
+# 定时重启 + 定时跑分：交给 /usr/bin/schedd 这个常驻进程。
+#
+# 为什么不用 cron：这台机器上 cron 的每分钟任务正常，但 04:00 / 每 4 小时这类
+# 「到点才触发」的任务经常不触发 —— 开机后系统时间会从错误值跳变
+# （日志里的 "time disparity of 1224 minutes"），跳变跨过触发点后 cron 会跳过当天。
+# schedd 每 30 秒对一次时间，只要当前 时:分 匹配就执行，并写 /tmp/schedd.state 去重。
+if [ -x /usr/bin/schedd ]; then
+	/usr/bin/schedd --clean 2>/dev/null
+fi
+if [ -x /etc/init.d/schedd ]; then
+	/etc/init.d/schedd enable 2>/dev/null
+	/etc/init.d/schedd restart 2>/dev/null
 fi
 
-# 兜底：不管上面 init 有没有写成，按标记直接补一段（幂等，不会重复）
-CRON=/etc/crontabs/root
-MARK_BEGIN='# >>> coremark-bench'
-MARK_END='# <<< coremark-bench'
-if [ -x /usr/bin/coremark-bench ]; then
-	mkdir -p /etc/crontabs
-	[ -f "$CRON" ] || : > "$CRON"
-	if ! grep -q "^$MARK_BEGIN" "$CRON" 2>/dev/null; then
-		{
-			echo "$MARK_BEGIN（本段由 /etc/uci-defaults/96-reenable-services 兜底写入）"
-			echo "0 4 * * * /usr/bin/coremark-bench --quiet"
-			echo "$MARK_END"
-		} >> "$CRON"
-		chmod 600 "$CRON" 2>/dev/null || true
-		log "coremark 定时块已补写"
-	fi
-fi
-
-# 定时重启：不用插件自己写 crontab（它会把多条计划里靠前的吃掉），
-# 改成按 /etc/config/autoreboot 重建我们自己的标记块。
-if [ -x /usr/bin/schedreboot-apply ]; then
-	/usr/bin/schedreboot-apply 2>/dev/null
-fi
-
-# autoreboot 的 uci 前端服务保留（页面还能用），但不再让它管 crontab
+# autoreboot 的 uci 前端保留（页面还能用），但它不再负责写 crontab
 if [ -x /etc/init.d/autoreboot ] && [ -f /etc/config/autoreboot ]; then
 	/etc/init.d/autoreboot restart 2>/dev/null
 fi
