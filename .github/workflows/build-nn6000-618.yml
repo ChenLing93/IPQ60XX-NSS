@@ -105,6 +105,11 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      - name: 给 miniupnpd 加映射生命周期与清理参数
+        run: |
+          set -euo pipefail
+          bash scripts/patch-miniupnpd.sh "${{ github.workspace }}/openwrt"
+
       - name: 拉第三方插件（iStore / DiskMan / 微信推送 等，失败不阻断）
         working-directory: openwrt
         continue-on-error: true

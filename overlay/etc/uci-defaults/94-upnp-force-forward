@@ -19,6 +19,15 @@ fi
 
 uci -q set upnpd.config.force_forwarding='1'
 uci -q set upnpd.config.ext_allow_private_ipv4='1'
+# 映射生命周期与清理：防止客户端堆出上千条映射把服务拖死
+#   min_lifetime 120 秒        客户端申请的映射最短 2 分钟
+#   max_lifetime 3600 秒       最长 1 小时，到期客户端必须续期
+#   clean_ruleset_threshold 20 每轮清理最多删 20 条
+#   clean_ruleset_interval 600 每 10 分钟清一次
+uci -q set upnpd.config.min_lifetime='120'
+uci -q set upnpd.config.max_lifetime='3600'
+uci -q set upnpd.config.clean_ruleset_threshold='20'
+uci -q set upnpd.config.clean_ruleset_interval='600'
 uci -q commit upnpd
 
 exit 0

@@ -268,6 +268,11 @@ jobs:
           set -euo pipefail
           bash ../scripts/prepare-feeds.sh "$EXTRA_FEEDS" "$ENABLE_THIRD_PARTY" "$ENABLE_DOCKER"
 
+      - name: 给 miniupnpd 加映射生命周期与清理参数
+        run: |
+          set -euo pipefail
+          bash ../scripts/patch-miniupnpd.sh "$SOURCE_DIR"
+
       - name: 生成并校验配置
         working-directory: openwrt
         run: |
