@@ -37,7 +37,7 @@ while uci -q get "autoreboot.@schedule[$i]" >/dev/null 2>&1; do
 		mo=$(uci -q get "autoreboot.@schedule[$i].month"); [ -n "$mo" ] || mo='*'
 		w=$(uci -q get "autoreboot.@schedule[$i].week");   [ -n "$w" ] || w='*'
 		# 重启前留 30 秒，避免和 04:00 的跑分撞在一起
-		echo "$m $h $d $mo $w sleep 30 && touch /etc/banner && reboot"
+		echo "$m $h $d $mo $w sleep 10 && touch /etc/banner && reboot"
 	fi
 	i=$((i + 1))
 done >> "$out"

@@ -8,5 +8,6 @@ config bench 'settings'
 	# 总开关。0 = 从 crontab 里撤掉这段定时任务
 	option enabled '1'
 	# 标准 5 段 cron 表达式（分 时 日 月 周）。
-	# 默认每天 04:00：和 eMMC 周检（每周六 04:30）错开，又不占白天。
-	option schedule '0 4 * * *'
+	# 默认每天 04:30：先让「定时重启」（04:00）把系统重启干净，再在冷启动状态下跑分，
+# 成绩更稳定，也和 eMMC 周检（周六 04:30）错开。
+	option schedule '30 4 * * *'

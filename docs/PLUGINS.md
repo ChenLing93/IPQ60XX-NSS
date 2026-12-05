@@ -373,7 +373,7 @@ CoreMark 1.0 : 8721.35 / GCC 14.3.0 (-O3) / heap
 
 ### 定时跑分
 
-固件自带一个定时任务，每天 04:00 自动跑一次并把成绩记进 `/root/coremark-history.txt`。
+固件自带一个定时任务，每天 04:30 自动跑一次并把成绩记进 `/root/coremark-history.txt`。
 
 ```sh
 coremark-bench                 # 手动跑一次，打印成绩并记录
@@ -405,7 +405,7 @@ uci commit coremark-bench
    `/root` 在 overlay 上，sysupgrade 默认保留；一天一行，对 flash 的磨损可以忽略。
 3. **掉 20% 会自己报警**。成绩低于上次的 80% 时往 syslog 写一条，专门用来抓
    「散热降频 / 后台有活 / 某个补丁把优化改坏了」这类问题：`logread | grep coremark-bench`。
-4. **不要在白天跑**。CoreMark 单核满跑十几秒，期间那一个核会被吃满；04:00 默认值就是为此选的，
+4. **不要在白天跑**。CoreMark 单核满跑十几秒，期间那一个核会被吃满；04:30 默认值就是为此选的（04:00 先做定时重启），
    和 eMMC 周检（每周六 04:30）也错开了，两者不会撞车。
 
 > 在 LuCI「计划任务」里手工保存过一次的话，会整份重写 `/etc/crontabs/root`，我们那段可能被冲掉；

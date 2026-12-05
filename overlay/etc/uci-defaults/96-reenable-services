@@ -14,6 +14,17 @@ for s in conntrack-tune conntrack-quic coremark-bench autoreboot netspeedtest; d
 	/etc/init.d/"$s" enable 2>/dev/null && log "enabled $s"
 done
 
+# 跑分默认时间改到 04:30（先让 04:00 的定时重启把系统启干净）。
+# 只迁移一次：旧配置如果还是 0 4，就改成 30 4；之后以用户自己的值为准。
+if [ "$(uci -q get coremark-bench.settings.schedule_migrated)" != "1" ]; then
+	cur=$(uci -q get coremark-bench.settings.schedule)
+	if [ -z "$cur" ] || [ "$cur" = "0 4 * * *" ]; then
+		uci -q set coremark-bench.settings.schedule='30 4 * * *'
+	fi
+	uci -q set coremark-bench.settings.schedule_migrated='1'
+	uci -q commit coremark-bench
+fi
+
 # 立即把 crontab 定时块补回来（coremark 的 apply 会重写自己的标记段）
 if [ -x /etc/init.d/coremark-bench ]; then
 	/etc/init.d/coremark-bench start 2>/dev/null

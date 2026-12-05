@@ -1,4 +1,4 @@
-#!/bin/sh /etc/rc.common
+﻿#!/bin/sh /etc/rc.common
 # CoreMark 定时跑分：把一段带标记的 cron 写进 /etc/crontabs/root
 #
 # 为什么不直接放一个 /etc/crontabs/root：那是用户的 crontab，整个覆盖会把人家
@@ -43,13 +43,13 @@ apply() {
 	fi
 
 	sched=$(uci_get settings.schedule)
-	[ -n "$sched" ] || sched='0 4 * * *'
+	[ -n "$sched" ] || sched='30 4 * * *'
 
 	# shellcheck disable=SC2086
 	set -- $sched
 	if [ "$#" -ne 5 ]; then
-		log "schedule 不是 5 段 cron（'$sched'），改用默认 0 4 * * *"
-		sched='0 4 * * *'
+		log "schedule 不是 5 段 cron（'$sched'），改用默认 30 4 * * *"
+		sched='30 4 * * *'
 	fi
 
 	{
