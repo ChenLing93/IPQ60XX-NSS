@@ -23,57 +23,44 @@ log() { echo "coremark-bench: $*"; }
 uci_get() { uci -q get "$CONF.$1" 2>/dev/null; }
 
 apply() {
-	local en sched tmp
+	local en sched
 
 	en=$(uci_get settings.enabled)
 	[ -z "$en" ] && en=1
 
-	tmp="$(mktemp /tmp/coremark-bench.XXXXXX 2>/dev/null)" || { log "建不了临时文件"; return 1; }
+	mkdir -p /etc/crontabs
+	[ -f "$CRON" ] || : > "$CRON"
 
-	# 先把自己那段剔掉（无论开还是关），保证重复执行结果一致
-	if [ -f "$CRON" ]; then
-		sed "/^$MARK_BEGIN/,/^$MARK_END/d" "$CRON" > "$tmp"
-	else
-		: > "$tmp"
-	fi
+	# 关键：sed -i 是「临时文件 + rename」，只动自己那段；
+	# 以前是「读整份 → 整份覆盖」，会把 autoreboot 同时写进去的行冲掉。
+	sed -i "/^$MARK_BEGIN/,/^$MARK_END/d" "$CRON" 2>/dev/null
 
-	if [ "$en" != "0" ]; then
-		sched=$(uci_get settings.schedule)
-		[ -n "$sched" ] || sched='0 4 * * *'
-
-		# 只接受 5 段的普通 cron；写错了就退回默认，别把 crontab 弄坏
-		# shellcheck disable=SC2086
-		set -- $sched
-		if [ "$#" -ne 5 ]; then
-			log "schedule 不是 5 段 cron（'$sched'），改用默认 0 4 * * *"
-			sched='0 4 * * *'
-		fi
-
-		{
-			echo "$MARK_BEGIN（本段由 /etc/init.d/coremark-bench 维护，别手改）"
-			echo "$sched /usr/bin/coremark-bench --quiet"
-			echo "$MARK_END"
-		} >> "$tmp"
-	fi
-
-	if [ -f "$CRON" ] && cmp -s "$tmp" "$CRON"; then
-		rm -f "$tmp"
-		log "定时任务没有变化（enabled=$en${sched:+ schedule=$sched}）"
+	if [ "$en" = "0" ]; then
+		chmod 600 "$CRON" 2>/dev/null || true
+		/etc/init.d/cron restart >/dev/null 2>&1 || true
+		log "已从 crontab 撤掉定时任务（enabled=0）"
 		return 0
 	fi
 
-	mkdir -p /etc/crontabs
-	[ -f "$CRON" ] || : > "$CRON"
-	chmod 600 "$CRON" 2>/dev/null || true
-	cat "$tmp" > "$CRON"
-	rm -f "$tmp"
+	sched=$(uci_get settings.schedule)
+	[ -n "$sched" ] || sched='0 4 * * *'
 
-	/etc/init.d/cron restart >/dev/null 2>&1 || log "cron 重启失败，下次开机会再试"
-	if [ "$en" = "0" ]; then
-		log "已从 crontab 撤掉定时任务（enabled=0）"
-	else
-		log "定时任务已写入：$sched"
+	# shellcheck disable=SC2086
+	set -- $sched
+	if [ "$#" -ne 5 ]; then
+		log "schedule 不是 5 段 cron（'$sched'），改用默认 0 4 * * *"
+		sched='0 4 * * *'
 	fi
+
+	{
+		echo "$MARK_BEGIN（本段由 /etc/init.d/coremark-bench 维护，别手改）"
+		echo "$sched /usr/bin/coremark-bench --quiet"
+		echo "$MARK_END"
+	} >> "$CRON"
+
+	chmod 600 "$CRON" 2>/dev/null || true
+	/etc/init.d/cron restart >/dev/null 2>&1 || log "cron 重启失败，下次开机会再试"
+	log "定时任务已写入：$sched"
 }
 
 start() { apply; }

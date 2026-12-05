@@ -37,7 +37,13 @@ if [ -x /usr/bin/coremark-bench ]; then
 	fi
 fi
 
-# autoreboot 只有在它自己的 uci 配置存在时才重启，避免无配置时报错刷日志
+# 定时重启：不用插件自己写 crontab（它会把多条计划里靠前的吃掉），
+# 改成按 /etc/config/autoreboot 重建我们自己的标记块。
+if [ -x /usr/bin/schedreboot-apply ]; then
+	/usr/bin/schedreboot-apply 2>/dev/null
+fi
+
+# autoreboot 的 uci 前端服务保留（页面还能用），但不再让它管 crontab
 if [ -x /etc/init.d/autoreboot ] && [ -f /etc/config/autoreboot ]; then
 	/etc/init.d/autoreboot restart 2>/dev/null
 fi

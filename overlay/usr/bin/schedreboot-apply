@@ -1,0 +1,72 @@
+#!/bin/sh
+# 按 /etc/config/autoreboot 重建「定时重启」的 cron 块。
+#
+# 为什么需要它：
+#   luci-app-autoreboot 自己维护 crontab 时有两个坑——
+#     1) 多条计划里，靠前那条会被后面的重写吃掉（用户实测“第一条永远不生效”）；
+#     2) 它和 coremark-bench 同时在改 /etc/crontabs/root，整文件覆盖会互相冲掉。
+#
+# 这里改成：每次开机（以及手动执行）按配置生成一个**带标记的块**，
+# 用 sed -i 原地删除旧块再追加，不整文件覆盖别人写的行。
+#
+# 用法：
+#   schedreboot-apply        重建 cron 块（幂等）
+#   schedreboot-apply -l     只打印将要写入的行
+
+CRON=/etc/crontabs/root
+B='# >>> schedreboot'
+E='# <<< schedreboot'
+
+list_only=0
+[ "$1" = "-l" ] && list_only=1
+
+mkdir -p /etc/crontabs 2>/dev/null
+[ -f "$CRON" ] || : > "$CRON"
+
+# 先收集当前配置里的有效计划
+out=/tmp/.schedreboot.$$
+: > "$out"
+
+i=0
+while uci -q get "autoreboot.@schedule[$i]" >/dev/null 2>&1; do
+	en=$(uci -q get "autoreboot.@schedule[$i].enabled")
+	if [ "$en" = "1" ]; then
+		m=$(uci -q get "autoreboot.@schedule[$i].minute"); [ -n "$m" ] || m=0
+		h=$(uci -q get "autoreboot.@schedule[$i].hour");   [ -n "$h" ] || h=4
+		d=$(uci -q get "autoreboot.@schedule[$i].day");    [ -n "$d" ] || d='*'
+		mo=$(uci -q get "autoreboot.@schedule[$i].month"); [ -n "$mo" ] || mo='*'
+		w=$(uci -q get "autoreboot.@schedule[$i].week");   [ -n "$w" ] || w='*'
+		# 重启前留 30 秒，避免和 04:00 的跑分撞在一起
+		echo "$m $h $d $mo $w sleep 30 && touch /etc/banner && reboot"
+	fi
+	i=$((i + 1))
+done >> "$out"
+
+n=$(wc -l < "$out" 2>/dev/null); [ -n "$n" ] || n=0
+
+if [ "$list_only" = "1" ]; then
+	echo "将写入 $n 条："
+	cat "$out"
+	rm -f "$out"
+	exit 0
+fi
+
+# 原地清掉旧块（不整文件覆盖）
+sed -i "/^$B/,/^$E/d" "$CRON" 2>/dev/null
+# 顺手清掉插件以前留下的行，避免重复触发
+sed -i '/#autoreboot_cfg[0-9a-fA-F]*$/d' "$CRON" 2>/dev/null
+
+if [ "$n" -gt 0 ]; then
+	{
+		echo "$B（本段由 schedreboot-apply 按 /etc/config/autoreboot 生成，别手改）"
+		cat "$out"
+		echo "$E"
+	} >> "$CRON"
+	chmod 600 "$CRON" 2>/dev/null
+	logger -t schedreboot "已写入 $n 条定时重启"
+fi
+
+rm -f "$out"
+/etc/init.d/cron restart >/dev/null 2>&1
+
+exit 0
