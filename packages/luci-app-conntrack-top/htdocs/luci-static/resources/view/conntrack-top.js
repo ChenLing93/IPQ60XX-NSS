@@ -45,7 +45,9 @@ return view.extend({
 		}, [
 			E('option', { 'value': 'all' }, _('全部')),
 			E('option', { 'value': 'udp' }, 'UDP'),
-			E('option', { 'value': 'tcp' }, 'TCP')
+			E('option', { 'value': 'tcp' }, 'TCP'),
+			E('option', { 'value': 'v4' }, 'IPv4'),
+			E('option', { 'value': 'v6' }, 'IPv6')
 		]);
 
 		var refreshBtn = E('button', {
@@ -56,6 +58,7 @@ return view.extend({
 		var table = E('table', { 'class': 'table', 'style': 'width:100%' }, [
 			E('thead', {}, E('tr', { 'class': 'tr table-titles' }, [
 				E('th', { 'class': 'th' }, _('协议')),
+				E('th', { 'class': 'th' }, _('栈')),
 				E('th', { 'class': 'th' }, _('源')),
 				E('th', { 'class': 'th' }, _('目标')),
 				E('th', { 'class': 'th' }, _('状态')),
@@ -106,7 +109,8 @@ return view.extend({
 			tile(_('总连接'), d.total || 0),
 			tile('TCP', d.tcp || 0),
 			tile('UDP', d.udp || 0, 'UDP:443（QUIC）' + ' ' + (d.udp443 || 0)),
-			tile('TCP:443', d.tcp443 || 0)
+			tile('IPv4', d.v4 || 0),
+			tile('IPv6', d.v6 || 0)
 		);
 
 		var topSrc = (d.top_src || []).slice(0, 6).map(function(x) {
@@ -131,11 +135,15 @@ return view.extend({
 		var out = [];
 		for (var i = 0; i < rows.length; i++) {
 			var r = rows[i];
-			if (p !== 'all' && r.p !== p) continue;
+			var fam = (r.v === 6) ? 'v6' : 'v4';
+			if (p === 'v4' && fam !== 'v4') continue;
+			if (p === 'v6' && fam !== 'v6') continue;
+			if (p !== 'all' && p !== 'v4' && p !== 'v6' && r.p !== p) continue;
 			var line = (r.s + ':' + r.sp + ' ' + r.d + ':' + r.dp).toLowerCase();
 			if (f && line.indexOf(f) < 0) continue;
 			out.push(E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td' }, r.p),
+				E('td', { 'class': 'td' }, fam === 'v6' ? 'v6' : 'v4'),
 				E('td', { 'class': 'td', 'style': 'font-family:monospace' }, r.s + ':' + r.sp),
 				E('td', { 'class': 'td', 'style': 'font-family:monospace' }, r.d + ':' + r.dp),
 				E('td', { 'class': 'td' }, r.st || '-'),

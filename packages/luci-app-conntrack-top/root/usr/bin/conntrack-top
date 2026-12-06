@@ -30,6 +30,9 @@ function esc(s) { gsub(/"/, "\\\"", s); return s }
 	tmo   = $5
 	if (proto != "tcp" && proto != "udp") next
 
+	fam = ($1 == "ipv6") ? 6 : 4
+	if (fam == 6) v6++ ; else v4++
+
 	total++
 	if (proto == "tcp") tcp++
 	else udp++
@@ -60,8 +63,8 @@ function esc(s) { gsub(/"/, "\\\"", s); return s }
 
 	if (nrow < LIMIT) {
 		nrow++
-		row[nrow] = sprintf("{\"p\":\"%s\",\"s\":\"%s\",\"sp\":\"%s\",\"d\":\"%s\",\"dp\":\"%s\",\"st\":\"%s\",\"t\":\"%s\"}",
-			proto, esc(s), sp, esc(d), dp, stt, tmo)
+		row[nrow] = sprintf("{\"p\":\"%s\",\"v\":%d,\"s\":\"%s\",\"sp\":\"%s\",\"d\":\"%s\",\"dp\":\"%s\",\"st\":\"%s\",\"t\":\"%s\"}",
+			proto, fam, esc(s), sp, esc(d), dp, stt, tmo)
 	}
 }
 
@@ -75,7 +78,7 @@ END {
 		ks[j + 1] = v
 	}
 
-	printf "{\"total\":%d,\"tcp\":%d,\"udp\":%d,\"udp443\":%d,\"tcp443\":%d,", total, tcp, udp, udp443, tcp443
+	printf "{\"total\":%d,\"tcp\":%d,\"udp\":%d,\"udp443\":%d,\"tcp443\":%d,\"v4\":%d,\"v6\":%d,", total, tcp, udp, udp443, tcp443, v4, v6
 
 	printf "\"top_src\":["
 	for (i = 1; i <= nsrc && i <= 10; i++) {
