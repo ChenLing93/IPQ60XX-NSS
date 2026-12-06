@@ -1,30 +1,40 @@
-﻿#!/bin/sh
-# v1.0.1 —— 2026-12-03：确保 755（之前 644 导致页面调用失败）
-# conntrack-top 鈥斺€?杈撳嚭褰撳墠杩炴帴琛ㄧ殑 JSON 鎽樿锛岀粰 LuCI 鐨勩€岃繛鎺ユ槑缁嗐€嶉〉闈㈢敤銆?#
-# 鐢ㄦ硶锛歝onntrack-top [琛屾暟涓婇檺]        榛樿 400 琛?# 鏁版嵁婧愶細/proc/net/nf_conntrack锛堜笉闇€瑕?conntrack 鍛戒护锛岃鏂囦欢鍗冲彲锛?#
-# 杈撳嚭瀛楁锛?#   total / tcp / udp / udp443 / tcp443   璁℃暟
-#   top_src[]   鍗犵敤鏈€澶氱殑鏉ユ簮 IP锛堝惈鍚勫崗璁鏁帮級
-#   top_dport[] 鍛戒腑鏈€澶氱殑鐩爣绔彛
-#   rows[]      鏄庣粏锛坧 鍗忚, s 婧怚P, sp 婧愮鍙? d 鐩爣IP, dp 鐩爣绔彛, st 鐘舵€? t 鍓╀綑绉掞級
+#!/bin/sh
+# conntrack-top —— 输出当前连接表的 JSON 摘要，给 LuCI 的「连接明细」页面用。
+#
+# 用法：conntrack-top [行数上限]        默认 400 行
+# 数据源：/proc/net/nf_conntrack
+#
+# /proc 里的行格式（注意：协议在第 3 列，剩余超时在第 5 列）：
+#   ipv4 2 tcp 6 431999 ESTABLISHED src=192.168.70.146 dst=1.2.3.4 sport=5555 dport=443 ...
+#   ipv4 2 udp 17 29 src=192.168.70.146 dst=1.2.3.4 sport=5555 dport=443 ...
+#
+# 输出字段：
+#   total / tcp / udp / udp443 / tcp443
+#   top_src[]   top_dport[]   rows[]
 
 LIMIT="${1:-400}"
 case "$LIMIT" in ''|*[!0-9]*) LIMIT=400 ;; esac
 [ "$LIMIT" -lt 1 ] && LIMIT=400
 [ "$LIMIT" -gt 5000 ] && LIMIT=5000
 
-[ -r /proc/net/nf_conntrack ] || { echo '{"error":"no conntrack"}'; exit 1; }
+if [ ! -r /proc/net/nf_conntrack ]; then
+	echo '{"error":"/proc/net/nf_conntrack 不存在（nf_conntrack 没加载？）"}'
+	exit 1
+fi
 
 awk -v LIMIT="$LIMIT" '
 function esc(s) { gsub(/"/, "\\\"", s); return s }
 
 {
-	total++
 	proto = $3
-	if (proto == "tcp") tcp++
-	else if (proto == "udp") udp++
-	else next
+	tmo   = $5
+	if (proto != "tcp" && proto != "udp") next
 
-	# 鍙栧師濮嬫柟鍚戠殑浜斿厓缁勶紙绗竴涓?src=/dst=/sport=/dport=锛?	s = d = sp = dp = stt = ""
+	total++
+	if (proto == "tcp") tcp++
+	else udp++
+
+	s = d = sp = dp = stt = ""
 	for (i = 1; i <= NF; i++) {
 		f = $i
 		if (f ~ /^src=/    && s  == "") s  = substr(f, 5)
@@ -33,7 +43,7 @@ function esc(s) { gsub(/"/, "\\\"", s); return s }
 		else if (f ~ /^dport=/  && dp == "") dp = substr(f, 7)
 	}
 
-	# 鐘舵€侊細鍦ㄧ涓€涓?src= 涔嬪墠閭ｄ釜鍏ㄥぇ鍐欏崟璇嶏紙ESTABLISHED / TIME_WAIT 鈥︼級
+	# 状态：第一个 src= 之前的全大写单词（ESTABLISHED / TIME_WAIT …）
 	for (i = 1; i <= NF; i++) {
 		if ($i ~ /^src=/) break
 		if ($i ~ /^[A-Z][A-Z_]+$/) stt = $i
@@ -51,17 +61,13 @@ function esc(s) { gsub(/"/, "\\\"", s); return s }
 	if (nrow < LIMIT) {
 		nrow++
 		row[nrow] = sprintf("{\"p\":\"%s\",\"s\":\"%s\",\"sp\":\"%s\",\"d\":\"%s\",\"dp\":\"%s\",\"st\":\"%s\",\"t\":\"%s\"}",
-			proto, esc(s), sp, esc(d), dp, stt, $5)
+			proto, esc(s), sp, esc(d), dp, stt, tmo)
 	}
 }
 
 END {
-	# ---- 鏉ユ簮 IP 鍓?10 ----
 	nsrc = 0
-	for (k in srcn) {
-		nsrc++
-		ks[nsrc] = k
-	}
+	for (k in srcn) { nsrc++; ks[nsrc] = k }
 	for (i = 2; i <= nsrc; i++) {
 		v = ks[i]
 		for (j = i - 1; j >= 1 && srcn[ks[j]] < srcn[v]; j--)
@@ -70,12 +76,14 @@ END {
 	}
 
 	printf "{\"total\":%d,\"tcp\":%d,\"udp\":%d,\"udp443\":%d,\"tcp443\":%d,", total, tcp, udp, udp443, tcp443
+
 	printf "\"top_src\":["
 	for (i = 1; i <= nsrc && i <= 10; i++) {
 		k = ks[i]
 		if (i > 1) printf ","
 		printf "{\"ip\":\"%s\",\"n\":%d,\"udp\":%d,\"tcp\":%d}", esc(k), srcn[k], srcu[k], srct[k]
 	}
+
 	printf "],\"top_dport\":["
 	nd = 0
 	for (k in dportn) { nd++; kd[nd] = k }
@@ -89,6 +97,7 @@ END {
 		if (i > 1) printf ","
 		printf "{\"port\":\"%s\",\"n\":%d}", kd[i], dportn[kd[i]]
 	}
+
 	printf "],\"rows\":["
 	for (i = 1; i <= nrow; i++) {
 		if (i > 1) printf ","
