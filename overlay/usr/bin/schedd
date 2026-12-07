@@ -7,20 +7,22 @@
 #   跳变跨过了触发点，cron 就把这次任务跳过了。这个 daemon 每 30 秒对一次时间，
 #   只要当前 分钟/小时 匹配就算命中，不依赖“刚好走到那一分钟”。
 #
-# 目前负责两件事（都能用 uci 关掉）：
+# 负责三件事（都能用 uci 关掉）：
 #   1. 定时重启：读 /etc/config/autoreboot 里所有 enabled 的 schedule
 #   2. 定时跑分：读 /etc/config/coremark-bench 的 schedule（默认 04:30）
+#   3. 微信推送：读 /etc/config/wechatpush 的 crontab_interval_time（小时）
+#      插件自己的 cron 条目会被它自己重写、还会重启 cron，实测不可靠，这里接管。
 #
 # 去重：命中后立刻写 /tmp/schedd.state，同一天同一个任务不会跑第二遍。
 
 STATE=/tmp/schedd.state
 LOG_TAG=schedd
+WP_LOG=/tmp/wechatpush-cron.log
 
 log() { logger -t "$LOG_TAG" "$*"; }
 
 # 把 5 段 cron 表达式和当前时间比对；支持 * 与数字（够用）
 match_cron() {
-	# $1=min $2=hour $3=day $4=month $5=week
 	local m h d mo w cm ch cd cmo cw
 	m=$1; h=$2; d=$3; mo=$4; w=$5
 	cm=$(date +%-M); ch=$(date +%-H); cd=$(date +%-d); cmo=$(date +%-m); cw=$(date +%w)
@@ -33,14 +35,12 @@ match_cron() {
 	return 0
 }
 
-# 已经跑过的标记（同一天同任务只跑一次）
 done_today() {
 	grep -q "^$(date +%F) $1\$" "$STATE" 2>/dev/null
 }
 
 mark_done() {
 	echo "$(date +%F) $1" >> "$STATE"
-	# 只保留最近 50 行
 	tail -n 50 "$STATE" > "$STATE.tmp" 2>/dev/null && mv "$STATE.tmp" "$STATE"
 }
 
@@ -85,6 +85,31 @@ check_bench() {
 	fi
 }
 
+# 微信推送：按 /etc/config/wechatpush 的 crontab_interval_time（小时）发一次。
+# 用「上次发送时间」戳来判断，不受时钟跳变影响。
+check_wechat() {
+	local en interval stamp now last
+
+	en=$(uci -q get wechatpush.config.enable)
+	[ "$en" = "1" ] || return 0
+	interval=$(uci -q get wechatpush.config.crontab_interval_time)
+	case "$interval" in ''|*[!0-9]*|0) return 0 ;; esac
+
+	stamp=/tmp/schedd.wechat.last
+	now=$(date +%s)
+	last=$(cat "$stamp" 2>/dev/null)
+	case "$last" in ''|*[!0-9]*) last=$now; echo "$last" > "$stamp"; return 0 ;; esac
+
+	[ $((now - last)) -ge $((interval * 3600)) ] || return 0
+
+	echo "$now" > "$stamp"
+	log "到点：微信推送（间隔 ${interval} 小时）"
+	(
+		timeout 180 /usr/share/wechatpush/wechatpush send >>"$WP_LOG" 2>&1
+		log "微信推送完成（退出码 $?）"
+	) &
+}
+
 # 启动时清掉 cron 里同名任务，避免和 daemon 重复执行
 clean_cron() {
 	local CRON=/etc/crontabs/root
@@ -92,8 +117,8 @@ clean_cron() {
 	sed -i '/^# >>> coremark-bench/,/^# <<< coremark-bench/d' "$CRON" 2>/dev/null
 	sed -i '/^# >>> schedreboot/,/^# <<< schedreboot/d' "$CRON" 2>/dev/null
 	sed -i '/#autoreboot_cfg[0-9a-fA-F]*$/d' "$CRON" 2>/dev/null
-	# 插件自己写的那条 /etc/coremark.sh 也去掉（我们用自己的实现）
-	sed -i '\#^0 4 \* \* \* /etc/coremark.sh$#d' "$CRON" 2>/dev/null
+	# 微信推送：插件自己写的那条（带 send &）也去掉，改由本 daemon 负责
+	sed -i '\#^0 \*/[0-9]* \* \* \* /usr/share/wechatpush/wechatpush send &#d' "$CRON" 2>/dev/null
 	/etc/init.d/cron restart >/dev/null 2>&1 || true
 }
 
@@ -104,5 +129,6 @@ clean_cron
 while :; do
 	check_reboot
 	check_bench
+	check_wechat
 	sleep 30
 done
