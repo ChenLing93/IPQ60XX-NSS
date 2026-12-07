@@ -110,6 +110,16 @@ check_wechat() {
 	) &
 }
 
+# 插件每次 send 都会重写 crontab 并把它自己的 send 行加回来，
+# 这里每轮顺手清一次，避免和 schedd 重复推送。
+wipe_wp_cron() {
+	local CRON=/etc/crontabs/root
+	[ -f "$CRON" ] || return 0
+	grep -q "wechatpush/wechatpush send" "$CRON" 2>/dev/null || return 0
+	sed -i '/wechatpush\/wechatpush send/d' "$CRON" 2>/dev/null
+	/etc/init.d/cron restart >/dev/null 2>&1 || true
+}
+
 # 启动时清掉 cron 里同名任务，避免和 daemon 重复执行
 clean_cron() {
 	local CRON=/etc/crontabs/root
@@ -130,5 +140,6 @@ while :; do
 	check_reboot
 	check_bench
 	check_wechat
+	wipe_wp_cron
 	sleep 30
 done
