@@ -135,6 +135,30 @@ jobs:
           # 第三个参数 yes = 同时装 Docker 那串包（dockerd/containerd/runc + luci-lib-docker）
           bash ../scripts/prepare-feeds.sh "$EXTRA_FEEDS" yes yes no
 
+      - name: 拉 MaoFan 主题 + 仪表盘（失败不阻断）
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          # 仓库里 packages/ 下是四个源码包：
+          #   luci-theme-maofan 主题本体
+          #   luci-app-maofan   仪表盘页面
+          #   maofan-data       ucode 采集后端
+          #   maofan-stun       NAT 探测小工具（C，会随架构编译）
+          for d in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
+            dst="openwrt/package/$d"
+            if [ -d "$dst" ]; then echo "  已存在 $d"; continue; fi
+            tmp="$(mktemp -d)"
+            if git clone --depth 1 --filter=blob:none --sparse \
+                 https://github.com/huladabang/luci-theme-maofan.git "$tmp/repo" >/dev/null 2>&1 \
+               && git -C "$tmp/repo" sparse-checkout set "packages/$d" >/dev/null 2>&1; then
+              cp -a "$tmp/repo/packages/$d" "$dst"
+              echo "  [ok] $d"
+            else
+              echo "::warning::$d 拉取失败"
+            fi
+            rm -rf "$tmp"
+          done
+
       - name: 拉 Vantage 主题 + 仪表盘（可选）
         continue-on-error: true
         run: |
