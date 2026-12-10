@@ -120,16 +120,24 @@ wipe_wp_cron() {
 	/etc/init.d/cron restart >/dev/null 2>&1 || true
 }
 
-# 启动时清掉 cron 里同名任务，避免和 daemon 重复执行
+# 清掉 cron 里和 daemon 重复的任务。
+# 为什么每轮都清：autoreboot 插件在 /etc/init.d/autoreboot restart 时会把
+# `#autoreboot_cfg` 那条重新写回来，coremark 包也会重加 /etc/coremark.sh，
+# 只清一次不够。这里只在文件真的变了的时候才重启 cron，避免无谓重启。
 clean_cron() {
-	local CRON=/etc/crontabs/root
+	local CRON=/etc/crontabs/root before after
 	[ -f "$CRON" ] || return 0
+
+	before=$(md5sum "$CRON" 2>/dev/null | cut -d' ' -f1)
+
 	sed -i '/^# >>> coremark-bench/,/^# <<< coremark-bench/d' "$CRON" 2>/dev/null
 	sed -i '/^# >>> schedreboot/,/^# <<< schedreboot/d' "$CRON" 2>/dev/null
 	sed -i '/#autoreboot_cfg[0-9a-fA-F]*$/d' "$CRON" 2>/dev/null
-	# 微信推送：插件自己写的那条（带 send &）也去掉，改由本 daemon 负责
 	sed -i '\#^0 \*/[0-9]* \* \* \* /usr/share/wechatpush/wechatpush send &#d' "$CRON" 2>/dev/null
-	/etc/init.d/cron restart >/dev/null 2>&1 || true
+	sed -i '\#^0 4 \* \* \* /etc/coremark.sh$#d' "$CRON" 2>/dev/null
+
+	after=$(md5sum "$CRON" 2>/dev/null | cut -d' ' -f1)
+	[ "$before" = "$after" ] || /etc/init.d/cron restart >/dev/null 2>&1 || true
 }
 
 [ "$1" = "--clean" ] && { clean_cron; exit 0; }
@@ -141,5 +149,6 @@ while :; do
 	check_bench
 	check_wechat
 	wipe_wp_cron
+	clean_cron
 	sleep 30
 done
