@@ -1,22 +1,38 @@
 #!/bin/sh
-# 默认主题设成 Vantage（卡片式仪表盘：网络路径、吞吐量、射频、客户端）。
+# 首次启动时挑一个默认主题。两条线共用这个 overlay：
+#   6.18 eMMC  → 有 Vantage，用 Vantage
+#   6.18 NAND  → 没有 Vantage（省空间），用 MaoFan
+#   6.12       → Aurora 的 30_luci-theme-aurora 先跑，本脚本排在后面，
+#                如果 Vantage 没装就保留 Aurora 已经设好的值
 #
-# 两条线共用这个 overlay：
-#   - 6.18 线：包里只有 Vantage，直接生效
-#   - 6.12 线：Aurora 的 uci-defaults 是 30_luci-theme-aurora，按文件名排序比本文件早，
-#              所以最终 mediaurlbase 会落在这里设的 vantage —— 想用回 Aurora 就在
-#              「系统 → 设计」里手动切，切过之后本脚本不会再覆盖（见下面标记）。
+# 之前是硬写 '/luci-static/vantage'，NAND 配置去掉 Vantage 后，
+# 这里会把 mediaurlbase 指到一个不存在的目录，后台直接白屏。
+# 所以改成先看目录在不在。
 #
 # 标记文件放在 /etc/config 下：保留数据升级时这个目录会被带走，
-# 所以用户自己换过主题后，升级不会再把主题改回 Vantage。
+# 用户自己换过主题后，升级不会再把主题改回去。
 
 MARK=/etc/config/.theme_initialized
 
 [ -f "$MARK" ] && exit 0
 [ -f /etc/config/luci ] || exit 0
 
-uci -q set luci.main.mediaurlbase='/luci-static/vantage'
-uci -q commit luci
-touch "$MARK"
+cur=$(uci -q get luci.main.mediaurlbase)
 
+pick=''
+for t in vantage maofan aurora; do
+	[ -d "/www/luci-static/$t" ] || continue
+	pick="/luci-static/$t"
+	break
+done
+
+if [ -n "$pick" ]; then
+	# 当前值指向一个不存在的主题目录 → 必须换掉；否则尊重现状
+	if [ -z "$cur" ] || [ ! -d "/www/$cur" ]; then
+		uci -q set luci.main.mediaurlbase="$pick"
+		uci -q commit luci
+	fi
+fi
+
+touch "$MARK"
 exit 0
