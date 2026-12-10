@@ -159,6 +159,11 @@ jobs:
             rm -rf "$tmp"
           done
 
+      - name: 修 MaoFan 的 NAT 检测与执行位
+        run: |
+          set -euo pipefail
+          bash scripts/patch-maofan.sh "${{ github.workspace }}/openwrt"
+
       - name: 拉 Vantage 主题 + 仪表盘（可选）
         continue-on-error: true
         run: |
