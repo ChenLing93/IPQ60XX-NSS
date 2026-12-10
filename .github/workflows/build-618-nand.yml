@@ -273,9 +273,10 @@ jobs:
                    luci-theme-aurora luci-app-aurora-config \
                    luci-app-ddnsto ddnsto luci-app-wechatpush \
                    gecoosac luci-app-gecoosac \
-                   luci-app-dockerman luci-lib-docker dockerd containerd runc \
-                   luci-app-netspeedtest luci-app-nlbwmon luci-app-upnp \
-                   coremark mmc-utils luci-app-emmc-health ; do
+                   luci-app-homeproxy sing-box \
+                   luci-app-netspeedtest luci-app-upnp \
+                   luci-theme-maofan luci-app-maofan \
+                   luci-app-conntrack-top coremark ; do
             if grep -q "^CONFIG_PACKAGE_${p}=y\$" .config; then
               echo "  [OK]   $p"
             else
@@ -284,11 +285,6 @@ jobs:
             fi
           done
 
-          # NAND 机型不带 eMMC 健康页面，这里只做提示
-          case " $missing " in
-            *" luci-app-emmc-health "*)
-              echo "  [--]  luci-app-emmc-health 不在 NAND 配置里（预期）" ;;
-          esac
           # 中文语言包必须有，否则 LuCI 永远是英文
           if ! grep -q '^CONFIG_PACKAGE_luci-i18n-base-zh-cn=y$' .config; then
             echo "::error::中文语言包没进 .config —— 检查 CONFIG_LUCI_LANG_zh_Hans 是否生效"
