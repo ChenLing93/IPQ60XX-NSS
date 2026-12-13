@@ -213,7 +213,7 @@ jobs:
       - name: 改默认 LAN IP 为 192.168.10.254
         run: |
           set -euo pipefail
-          bash ../scripts/patch-default-lan-ip.sh "$SOURCE_DIR"
+          bash scripts/patch-default-lan-ip.sh "$SOURCE_DIR"
 
       - name: 注入自定义 rootfs 文件（默认 IP / conntrack / 跑分）
         run: |
