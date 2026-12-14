@@ -151,12 +151,19 @@ for p in kmod-ledtrig-activity kmod-ledtrig-pattern kmod-ledtrig-transient ; do
 done
 
 echo "========== 家用常用插件 / 基准测试 =========="
-for p in luci-app-nlbwmon coremark ; do
+# luci-app-nlbwmon 已按需求从固件里去掉（它导出 conntrack 会 OOM），不再作为必需项。
+for p in coremark ; do
   if has "$p"; then
     echo "  [OK] $p"
   else
     echo "  [缺失] $p"
     missing="$missing $p"
+  fi
+done
+# 流量统计系列应当保持关闭
+for p in nlbwmon luci-app-nlbwmon luci-app-statistics collectd ; do
+  if has "$p"; then
+    echo "  [!] $p 被选中了 —— 配置里应当已关掉，检查 base.config"
   fi
 done
 
