@@ -15,6 +15,10 @@
 #
 # 去重：命中后立刻写 /tmp/schedd.state，同一天同一个任务不会跑第二遍。
 
+# 关掉通配符展开：`set -- $sched` 里的 "*" 会被当成文件名通配
+# （procd 起来时 cwd 是 /，会展开成 bin/dev/etc...，导致 $# != 5 直接 return）
+set -f
+
 STATE=/tmp/schedd.state
 LOG_TAG=schedd
 WP_LOG=/tmp/wechatpush-cron.log
