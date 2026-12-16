@@ -58,6 +58,16 @@ if uci -q show upnpd >/dev/null 2>&1; then
 	fi
 fi
 
+
+# NSS 启动保护文件：nss-wifi 在启动后等 120 秒确认 NSS 数据面还活着，
+# 只有“存活”才会删掉 /etc/nss-wifi.pending；如果中途被打断（比如正好赶上定时重启），
+# 这个文件会留下来，之后每次开机都会跳过 NSS（只剩 PPE），而且日志很容易被忽略。
+# 这里只提醒，不自动删除 —— 自动删可能让坏状态反复重启。
+if [ -f /etc/nss-wifi.pending ]; then
+	log "警告：检测到 /etc/nss-wifi.pending，NSS 被跳过（当前只用 PPE）。"
+	log "     需要时执行：rm -f /etc/nss-wifi.pending && reboot"
+fi
+
 # cron 一定要在最后重启一次，确保上面写进去的行被读到
 /etc/init.d/cron restart 2>/dev/null
 
