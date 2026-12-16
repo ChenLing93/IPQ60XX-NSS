@@ -1,11 +1,11 @@
 #!/bin/sh
 # 首次启动时挑一个默认主题。两条线共用这个 overlay：
 #   6.18 eMMC  → 有 Vantage，用 Vantage
-#   6.18 NAND  → 没有 Vantage（省空间），用 MaoFan
+#   6.18 NAND  → 和 NN6000 同步后有 Vantage，同样用 Vantage；没有时退到 MaoFan
 #   6.12       → Aurora 的 30_luci-theme-aurora 先跑，本脚本排在后面，
 #                如果 Vantage 没装就保留 Aurora 已经设好的值
 #
-# 之前是硬写 '/luci-static/vantage'，NAND 配置去掉 Vantage 后，
+# 之前是硬写 '/luci-static/vantage'，如果某个配置去掉了 Vantage，
 # 这里会把 mediaurlbase 指到一个不存在的目录，后台直接白屏。
 # 所以改成先看目录在不在。
 #
