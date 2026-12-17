@@ -276,6 +276,11 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/patch-miniupnpd.sh "$SOURCE_DIR"
+      - name: 修 MaoFan 的 NAT 检测与执行位（与 6.18 线同步）
+        run: |
+          set -euo pipefail
+          bash scripts/patch-maofan.sh "$SOURCE_DIR"
+
 
       - name: 生成并校验配置
         working-directory: openwrt
@@ -436,8 +441,7 @@ jobs:
           kernel_line="$(grep -m1 '^kernel ' "$manifest" || true)"
 
           fatal_pkgs="kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp luci-app-upnp miniupnpd-nftables
-                      kmod-usb-storage kmod-fs-vfat kmod-fs-exfat kmod-fs-ntfs3 block-mount
-                      luci-app-nlbwmon"
+                      kmod-usb-storage kmod-fs-vfat kmod-fs-exfat kmod-fs-ntfs3 block-mount"
           extra_pkgs=""
           if [ "$ENABLE_THIRD_PARTY" = "yes" ]; then
             extra_pkgs="luci-app-store luci-lib-taskd taskd luci-app-diskman luci-app-partexp \

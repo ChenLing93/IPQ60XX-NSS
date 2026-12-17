@@ -263,6 +263,16 @@ sparse_clone_pkg "https://github.com/anothaDev/luci-theme-vantage.git" \
           "luci-theme-vantage" "package/luci-theme-vantage" "Vantage 主题"
 sparse_clone_pkg "https://github.com/anothaDev/luci-theme-vantage.git" \
           "luci-app-vantage" "package/luci-app-vantage" "Vantage 仪表盘"
+# MaoFan 主题 + 仪表盘（与 6.18 线同步）
+# 仓库 packages/ 下是四个包，逐个 sparse 取到 package/
+sparse_clone_pkg "https://github.com/huladabang/luci-theme-maofan.git" \
+          "packages/luci-theme-maofan" "package/luci-theme-maofan" "MaoFan 主题"
+sparse_clone_pkg "https://github.com/huladabang/luci-theme-maofan.git" \
+          "packages/luci-app-maofan" "package/luci-app-maofan" "MaoFan 仪表盘"
+sparse_clone_pkg "https://github.com/huladabang/luci-theme-maofan.git" \
+          "packages/maofan-data" "package/maofan-data" "MaoFan 数据后端"
+sparse_clone_pkg "https://github.com/huladabang/luci-theme-maofan.git" \
+          "packages/maofan-stun" "package/maofan-stun" "MaoFan STUN 工具"
 # 测速三件套：sirpdboy/netspeedtest 仓库根目录下是三个独立包，只取需要的子目录
 # （整仓 clone 也行，但 sparse 更快，而且不会把 README/CI 之类的东西带进 package/）
 sparse_clone_pkg "https://github.com/sirpdboy/netspeedtest.git" \
@@ -310,6 +320,7 @@ for pkg in luci-app-store luci-lib-taskd luci-lib-xterm taskd ddnsto luci-app-dd
            luci-app-aurora-config luci-app-diskman luci-app-partexp luci-app-nlbwmon \
            luci-app-homeproxy luci-app-autoreboot sing-box \
            luci-app-netspeedtest homebox ookla-speedtest \
+           luci-theme-maofan luci-app-maofan maofan-data maofan-stun \
            luci-lib-docker luci-app-dockerman dockerd containerd runc ; do
   for d in package/feeds/*/"$pkg" package/"$pkg" package/*/"$pkg" package/*/*/"$pkg"; do
     [ -f "$d/Makefile" ] || continue

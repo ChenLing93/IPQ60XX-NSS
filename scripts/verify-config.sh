@@ -196,7 +196,9 @@ if [ "$ENABLE_THIRD_PARTY" = "yes" ]; then
            luci-app-diskman luci-app-partexp luci-app-homeproxy sing-box luci-app-autoreboot \
            ddnsto luci-app-ddnsto luci-app-wechatpush \
            gecoosac luci-app-gecoosac \
-           luci-theme-aurora luci-app-aurora-config ; do
+           luci-theme-aurora luci-app-aurora-config \
+           luci-theme-vantage luci-app-vantage \
+           luci-theme-maofan luci-app-maofan maofan-data maofan-stun ; do
     if has "$p"; then
       echo "  [OK] $p"
     elif in_meta "$p"; then
