@@ -231,11 +231,11 @@ jobs:
               chmod 0755 "$SOURCE_DIR/package/base-files/files/$d"/* 2>/dev/null || true
             fi
           done
-          # eMMC 机型才应该带 emmc-health，nand 机型上它只是躺在那儿占几 KB，无害
+          # 仓库 packages/ 下的自建包（连接明细等），两条线都带
           echo "已注入："
           find "$SOURCE_DIR/package/base-files/files" -type f -printf '  %p\n'
 
-      - name: 放入自建 eMMC 健康页面包（与 6.18 线同步）
+      - name: 放入仓库自建包（连接明细等）
         run: |
           set -euo pipefail
           # 仓库 packages/ 下所有自建包
@@ -253,6 +253,25 @@ jobs:
             [ -d "$d" ] || continue
             chmod 0755 "$d"/* 2>/dev/null || true
           done
+
+      - name: 拉 eMMC 健康插件（adminchenyu/eMMC-Health）
+        if: matrix.class == 'emmc'
+        run: |
+          set -euo pipefail
+          dst="$SOURCE_DIR/package/luci-app-emmc-health"
+          rm -rf "$dst"
+          tmp="$(mktemp -d)"
+          if git clone --depth 1 https://github.com/adminchenyu/eMMC-Health.git "$tmp/repo" >/dev/null 2>&1; then
+            cp -a "$tmp/repo" "$dst"
+            rm -rf "$dst/.git"
+            # 上游 Makefile 依赖 luci-js-deps，25.12 这棵树没有这个包；
+            # 页面只用到 view / fs，去掉这个依赖即可
+            sed -i 's/ +luci-js-deps//; s/+luci-js-deps //' "$dst/Makefile"
+            echo "  [ok] luci-app-emmc-health $(grep -m1 '^PKG_VERSION' "$dst/Makefile" | cut -d= -f2)"
+          else
+            echo "::warning::eMMC-Health 拉取失败，本次固件不带 eMMC 健康页面"
+          fi
+          rm -rf "$tmp"
 
       - name: 补 CPU 高档 OPP（1320/1440/1512MHz）
         if: ${{ inputs.cpu_boost != 'no' }}

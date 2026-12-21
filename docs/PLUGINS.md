@@ -260,51 +260,18 @@ NN6000 v2 带 eMMC 才比较从容。所以做成独立开关，要就给 `enabl
 
 ## 18. eMMC 寿命检测（只有 eMMC 机型有）
 
-eMMC 机型的镜像里带了 `mmc-utils` 和一个小工具 `emmc-health`，nand 机型没有（`device_class=nand`
-时 `base.config` 的 EMMC 段会被整段剔除，因为 `/dev/mmcblk0` 根本不存在）。
+eMMC 机型的镜像里带了 `mmc-utils` 和上游 LuCI 插件 **adminchenyu/eMMC-Health**（包名 `luci-app-emmc-health`），
+nand 机型没有（`device_class=nand` 时 `base.config` 的 EMMC 段会被整段剔除，因为 `/dev/mmcblk0` 根本不存在）。
 
-### 用法
+页面入口：LuCI → **服务 → eMMC健康检测**。
 
-```sh
-emmc-health            # 看当前状态
-emmc-health --warn     # 只在异常时输出，给 cron 用
-```
-
-输出示例：
-
-```
-设备        : /dev/mmcblk0
-Pre-EOL     : Normal（正常）   [0x01]
-寿命估计 A  : 已用 0% ~ 10%   [0x01]
-寿命估计 B  : 已用 0% ~ 10%   [0x01]
-累计写入    : 3.42 GiB（自开机以来）
-overlay 占用: 1.1G/14G (8%)
-结论        : 健康
-```
-
-### 这几个字段是什么
-
-| 字段 | 含义 | 什么时候该慌 |
-| --- | --- | --- |
-| `Pre-EOL` | 厂商预设的寿命阈值状态 | `0x02` 预警（已达 80%）、`0x03` 紧急（耗尽） |
-| `寿命估计 A/B` | JEDEC 定义的已用寿命区间，A/B 是两个存储块各自的口径 | 到 `0x0A`（90~100%）该换机，`0x0B` 已超额定 |
-| 累计写入 | `/sys/block/mmcblk0/stat` 的写扇区数，**每次重启归零** | 只用来估日常写入量，不是终身累计 |
+显示内容：整盘 eMMC 的设备名、品牌/型号（MID）、标称容量、实际空间使用、MMC 标准、EXT_CSD Revision、
+`Life Time A` / `Life Time B`、`Pre EOL`。`mmc-utils` 不可用时自动回退到 sysfs / debugfs；
+插件也带了安装后尝试补装 `mmc-utils` 的脚本（固件里已默认带 `mmc-utils`）。
 
 底层就是 `mmc extcsd read /dev/mmcblk0`，直接从 eMMC 的 EXT_CSD 寄存器读，**不需要拆机、不需要 SMART**。
 
-### 自动检查
-
-首次启动会写一条 cron（`/etc/uci-defaults/97-emmc-weekly-check`）：
-
-```
-30 4 * * 6 /usr/bin/emmc-health --warn | logger -t emmc-health
-```
-
-每周六 04:30 跑一次，只有在 `Pre-EOL ≥ warning` 或寿命 ≥ 90% 时才往 syslog 写一条，
-LuCI → 状态 → 系统日志里搜 `emmc-health` 就能看到。**正常时不产生任何输出和日志**。
-
-> 注意：这条 cron 写在 `/etc/crontabs/root` 里。如果你之后在 LuCI「计划任务」里保存过一次，
-> 它可能被覆盖 —— 那样的话把上面这行重加一次即可。
+项目地址：https://github.com/adminchenyu/eMMC-Health
 
 ### 和 Docker 的关系
 
@@ -406,7 +373,7 @@ uci commit coremark-bench
 3. **掉 20% 会自己报警**。成绩低于上次的 80% 时往 syslog 写一条，专门用来抓
    「散热降频 / 后台有活 / 某个补丁把优化改坏了」这类问题：`logread | grep coremark-bench`。
 4. **不要在白天跑**。CoreMark 单核满跑十几秒，期间那一个核会被吃满；04:30 默认值就是为此选的（04:00 先做定时重启），
-   和 eMMC 周检（每周六 04:30）也错开了，两者不会撞车。
+   和 eMMC 健康检测（只剩手动看页面，不再有 cron）也无冲突。
 
 > 在 LuCI「计划任务」里手工保存过一次的话，会整份重写 `/etc/crontabs/root`，我们那段可能被冲掉；
 > 重启一次服务就回来了：`/etc/init.d/coremark-bench reload`。

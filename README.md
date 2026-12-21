@@ -14,7 +14,7 @@
 | 类 | 机型 | 存储 | Docker | eMMC 寿命检测 |
 | --- | --- | --- | --- | --- |
 | `nand` | `redmi_ax5`、`zn_m2` | 128MB NAND | **不带**（放不下） | 无（NAND 没这套寄存器） |
-| `emmc` | `link_nn6000-v2` | eMMC 3.69G | **默认带** | **有**：`emmc-health` + LuCI 页面 + 每周自检 |
+| `emmc` | `link_nn6000-v2` | eMMC 3.69G | **默认带** | **有**：LuCI 页面（上游 adminchenyu/eMMC-Health） |
 
 > 红米 AX5 JDC（`redmi_ax5-jdcloud`）已从 eMMC 类移出，现在 eMMC 类只编 NN6000 v2。
 > 为什么拆两类而不是一个 job 编全部：Docker 的 `CONFIG_PACKAGE_docker=y` 是全局的，
@@ -66,7 +66,8 @@
 │   ├── nn6000-618-nand.config    # 6.18 NAND（从上面派生，砍掉放不下的）
 │   └── feeds.extra.conf          # 第三方 feed：kenzok8、集客AC、微信推送
 ├── packages/
-│   └── luci-app-emmc-health/     # 自建 LuCI 包：状态 → eMMC 健康（两条线共用）
+│   └── luci-app-conntrack-top/   # 自建 LuCI 包：连接明细（两条线共用）
+                                  # eMMC 健康页面改用上游 adminchenyu/eMMC-Health，构建时 clone
 ├── scripts/
 │   ├── prepare-feeds.sh          # 拉官方 feeds + 第三方插件 + Vantage 主题
 │   ├── prepare-config.sh         # 合并 base + 变体 → .config
@@ -79,7 +80,7 @@
 │   ├── etc/init.d/               # conntrack-tune（S15，先于 firewall）
 │   ├── etc/config/               # conntrack 的 UCI 默认值
 │   ├── etc/modprobe.d/           # nf_conntrack 哈希桶（尽力而为）
-│   └── usr/bin/                  # emmc-health / coremark-bench
+│   └── usr/bin/                  # coremark-bench / schedd / schedreboot-apply / conntrack-reap
 ├── docs/
 │   └── PLUGINS.md                # 插件配置与限制
 └── README.md
@@ -214,7 +215,7 @@ libwrt-qualcommax-ipq60xx-link_nn6000-v2-squashfs-sysupgrade.bin
 | Release | `nn6000-618-<时间>` | `nand618-<时间>-<机型>` |
 
 **带的东西**：中文界面、Vantage 主题、CPU 性能调节、终端、UPnP、nlbwmon、iperf3、CoreMark、
-conntrack 调优、eMMC 健康页面（仅 NN6000）、iStore、DiskMan、微信推送、DDNSTO、集客 AC、USB 存储。
+conntrack 调优、eMMC 健康页面（仅 NN6000，上游 adminchenyu/eMMC-Health）、iStore、DiskMan、微信推送、DDNSTO、集客 AC、USB 存储。
 
 **NN6000 额外带**：Docker（dockerd + dockerman）、**HomeProxy + sing-box**（魔法上网）。
 
