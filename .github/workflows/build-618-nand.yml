@@ -94,11 +94,11 @@ jobs:
           done
           find openwrt/package/base-files/files -type f -printf '  %p\n'
 
-      - name: 放入自建 LuCI 包（eMMC 健康页面）
+      - name: 放入自建 LuCI 包（连接明细等）
         run: |
           set -euo pipefail
           mkdir -p openwrt/package
-          # 仓库 packages/ 下的所有自建包都放进去（eMMC 健康、连接明细 …）
+          # 仓库 packages/ 下的所有自建包都放进去（连接明细等）
           for d in packages/*/; do
             [ -d "$d" ] || continue
             name=$(basename "$d")
@@ -221,6 +221,22 @@ jobs:
             grep -n 'LUCI_DEPENDS' "$mk" || true
           fi
 
+      - name: 拉 AC 控制器（naoki66/OpenWrt_AC-Controller → ac-controller）
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          dst="openwrt/package/ac-controller"
+          rm -rf "$dst"
+          tmp="$(mktemp -d)"
+          if git clone --depth 1 https://github.com/naoki66/OpenWrt_AC-Controller.git "$tmp/repo" >/dev/null 2>&1 \
+             && [ -f "$tmp/repo/agent/openwrt/ac-controller/Makefile" ]; then
+            cp -a "$tmp/repo/agent/openwrt/ac-controller" "$dst"
+            echo "  [ok] ac-controller"
+          else
+            echo "::warning::ac-controller 拉取失败"
+          fi
+          rm -rf "$tmp"
+
       - name: 生成配置
         working-directory: openwrt
         run: |
@@ -276,7 +292,7 @@ jobs:
                    luci-app-homeproxy sing-box \
                    luci-app-netspeedtest luci-app-upnp \
                    luci-theme-maofan luci-app-maofan \
-                   luci-app-conntrack-top coremark ; do
+                   luci-app-conntrack-top coremark ac-controller luci-app-ac-controller ; do
             if grep -q "^CONFIG_PACKAGE_${p}=y\$" .config; then
               echo "  [OK]   $p"
             else

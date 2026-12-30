@@ -1,0 +1,23 @@
+{
+	"luci-app-ac-controller": {
+		"description": "AC 控制器状态、配置与网页控制台入口",
+		"read": {
+			"file": {
+				"/usr/bin/ac-controller-info": [ "exec" ]
+			},
+			"ubus": {
+				"uci": [ "get", "state", "changes" ]
+			},
+			"uci": [ "ac-controller" ]
+		},
+		"write": {
+			"file": {
+				"/etc/init.d/ac-controller restart": [ "exec" ]
+			},
+			"ubus": {
+				"uci": [ "set", "add", "delete", "order", "apply", "confirm" ]
+			},
+			"uci": [ "ac-controller" ]
+		}
+	}
+}

@@ -1,0 +1,13 @@
+{
+	"admin/services/ac-controller": {
+		"title": "AC 控制器",
+		"order": 101,
+		"action": {
+			"type": "view",
+			"path": "ac-controller"
+		},
+		"depends": {
+			"acl": [ "luci-app-ac-controller" ]
+		}
+	}
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# 给 LuCI 的「AC 控制器」页面读取运行状态。
+# 输出 key=value 行，便于视图端用简单解析。
+
+if pidof ac-controller >/dev/null 2>&1; then
+	echo "running=1"
+	echo "pid=$(pidof ac-controller | awk '{print $1}')"
+else
+	echo "running=0"
+fi

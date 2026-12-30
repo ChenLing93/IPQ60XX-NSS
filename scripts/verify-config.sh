@@ -112,7 +112,7 @@ fi
 
 echo "========== 公共包 =========="
 for p in kmod-qca-nss-drv kmod-qca-nss-ecm kmod-qca-nss-dp kmod-nss-ifb \
-         luci-app-upnp miniupnpd-nftables; do
+         luci-app-upnp miniupnpd-nftables ac-controller luci-app-ac-controller; do
   if has "$p"; then
     echo "  [OK] $p"
   else

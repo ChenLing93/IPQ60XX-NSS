@@ -66,7 +66,8 @@
 │   ├── nn6000-618-nand.config    # 6.18 NAND（从上面派生，砍掉放不下的）
 │   └── feeds.extra.conf          # 第三方 feed：kenzok8、集客AC、微信推送
 ├── packages/
-│   └── luci-app-conntrack-top/   # 自建 LuCI 包：连接明细（两条线共用）
+│   ├── luci-app-conntrack-top/   # 自建 LuCI 包：连接明细（两条线共用）
+│   └── luci-app-ac-controller/   # 自建 LuCI 包：AC 控制器入口页（两条线共用）
                                   # eMMC 健康页面改用上游 adminchenyu/eMMC-Health，构建时 clone
 ├── scripts/
 │   ├── prepare-feeds.sh          # 拉官方 feeds + 第三方插件 + Vantage 主题
@@ -76,6 +77,7 @@
 │   ├── patch-dts-keys.sh         # 6.18：删 wps 键，修 GPIO42 冲突（保 reset）
 │   └── collect-firmware.sh       # 编译后按机型打包
 ├── overlay/                      # 并进 base-files 的 rootfs 文件（两条线自动注入）
+│   ├── etc/uci-defaults/92-ac-controller-password  # 首次开机生成 AC 控制器初始密码
 │   ├── etc/uci-defaults/         # 首次启动：默认 IP、默认主题、conntrack、UPnP 私网映射
 │   ├── etc/init.d/               # conntrack-tune（S15，先于 firewall）
 │   ├── etc/config/               # conntrack 的 UCI 默认值
@@ -218,6 +220,8 @@ libwrt-qualcommax-ipq60xx-link_nn6000-v2-squashfs-sysupgrade.bin
 conntrack 调优、eMMC 健康页面（仅 NN6000，上游 adminchenyu/eMMC-Health）、iStore、DiskMan、微信推送、DDNSTO、集客 AC、USB 存储。
 
 **NN6000 额外带**：Docker（dockerd + dockerman）、**HomeProxy + sing-box**（魔法上网）。
+
+**两条线都带**：AC 控制器 `ac-controller`（[naoki66/OpenWrt_AC-Controller](https://github.com/naoki66/OpenWrt_AC-Controller)，入口在 LuCI → 服务 → AC 控制器，也可直接打开 `:8090` 自带的 Web 控制台；初始密码见页面或 `/tmp/ac-controller-password`）。
 
 **NAND 机型不带**：Docker、HomeProxy/sing-box、netspeedtest（python3 一套约 20MB）——128MB flash 放不下。
 

@@ -301,6 +301,22 @@ jobs:
           bash scripts/patch-maofan.sh "$SOURCE_DIR"
 
 
+      - name: 拉 AC 控制器（naoki66/OpenWrt_AC-Controller → ac-controller）
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          dst="$SOURCE_DIR/package/ac-controller"
+          rm -rf "$dst"
+          tmp="$(mktemp -d)"
+          if git clone --depth 1 https://github.com/naoki66/OpenWrt_AC-Controller.git "$tmp/repo" >/dev/null 2>&1 \
+             && [ -f "$tmp/repo/agent/openwrt/ac-controller/Makefile" ]; then
+            cp -a "$tmp/repo/agent/openwrt/ac-controller" "$dst"
+            echo "  [ok] ac-controller"
+          else
+            echo "::warning::ac-controller 拉取失败"
+          fi
+          rm -rf "$tmp"
+
       - name: 生成并校验配置
         working-directory: openwrt
         run: |

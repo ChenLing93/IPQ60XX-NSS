@@ -572,3 +572,44 @@ iperf3 -c 192.168.10.254 -t 30 -P 4 -R     # 下行
 或者编译时把 `enable_thirdparty` 设成 `no`（测速段会跟着第三方段一起剔掉）。
 只想保留 CLI 不要页面：`apk add iperf3` 就够，不需要这一套。
 
+---
+
+## 22. AC 控制器（ac-controller）
+
+两条线（6.12 / 6.18）都带：`ac-controller`（AC 管理端），来自
+[naoki66/OpenWrt_AC-Controller](https://github.com/naoki66/OpenWrt_AC-Controller)，
+构建时 clone 进 `package/ac-controller` 并随固件编译（需要 feeds 里的 golang）。
+
+- 这是一个 **Go 单二进制**，自带完整 Web 管理台和 REST API，默认监听 `:8090`。
+  上游没有 LuCI 页面；固件额外带了自建页面 **LuCI → 服务 → AC 控制器**
+  （`luci-app-ac-controller`，源码在 `packages/luci-app-ac-controller`）：
+  显示运行状态、管理员账号/初始密码，**一键在新标签页打开控制台**，
+  还能改监听地址、运行档位、启用开关、数据目录等基础配置并重启服务。
+- 控制台的响应头带 `X-Frame-Options: DENY` 和 CSP `frame-ancestors 'none'`，
+  **不能嵌进 LuCI 的 iframe**，所以是「LuCI 菜单入口 + 新标签页」，不是内嵌页面。
+  页面会自动根据 `http_addr` 生成 `http://<当前LuCI主机>:端口/`，不需要手动记 IP 和端口。
+- 要打开完整功能（设备概览、AP 管理、模板、分组、系统配置、日志等），点
+  **「打开 AC 控制台」** 按钮；也可以直接浏览器打开 `http://<路由器IP>:8090`。
+- 首次启动由 `92-ac-controller-password` 生成随机管理员密码（`admin`），写在
+  LuCI 配置和 `/tmp/ac-controller-password`，也会打一条 syslog：
+  `logread -e ac-controller | grep 初始管理员密码`。LuCI 页面也会显示这个密码。
+  **登录后请立刻在控制台的「系统配置」里改密码**；改完以控制台为准。
+- 配置文件 `/etc/config/ac-controller`（UCI，conffile，sysupgrade 保留）；
+  数据目录 `/etc/ac-controller`（SQLite、密钥、模板，`keep.d` 保留）。
+- 默认监听 `:8090`（网页/API）和 `0.0.0.0:29820/udp`（AP 自动发现）。
+  **不要**把 8090 开到 WAN；默认防火墙 WAN input 是 REJECT，LAN 访问即可。
+- LuCI 页面里的「保存并应用」只写 UCI 配置并触发服务重启；
+  控制台里的「系统配置」（例如改密码、共享密钥、NTP）由控制器自己保存在它的数据目录里，
+  两边不同步。首次初始化密码用 UCI 的 `admin_password`，之后的登录密码以控制台为准。
+
+常用命令：
+
+```sh
+/etc/init.d/ac-controller restart
+logread -e ac-controller | tail
+cat /tmp/ac-controller-password          # 首次开机生成的密码
+uci show ac-controller                     # 查看/修改配置
+```
+
+安装 AP 端：`ac-agent` + `luci-app-ac-agent`（AP 的 LuCI「控制 → AC Agent」），
+在 AC 网页「设备概览」里采纳 AP。
